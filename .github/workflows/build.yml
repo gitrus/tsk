@@ -53,3 +53,6 @@ jobs:
           build/tsk msg 1 'Covered' --as tests --reply-to 1 --kind finding
           build/tsk inbox --as api -f json | jq -e 'length == 1 and .[0].reply_to == 1'
           build/tsk thread 1 --after 1 -f json | jq -e 'length == 1 and .[0].kind == "finding"'
+          export TSK_AGENT_ID=api
+          build/tsk know set 1 contract v1 --expect 0
+          build/tsk context 1 --json | jq -e '.knowledge[0].value == "v1" and .open_questions == []'

@@ -92,6 +92,7 @@ func (tr *BoltTaskRepository) Messages(filter MessageFilter) ([]entity.Message, 
 			if thread == nil {
 				return nil
 			}
+			resolved := taskBucket(tx, resolutionsBucket, key)
 			cursor := thread.Cursor()
 			for k, v := cursor.Seek(messageKey(filter.After + 1)); k != nil; k, v = cursor.Next() {
 				var m entity.Message
@@ -103,6 +104,13 @@ func (tr *BoltTaskRepository) Messages(filter MessageFilter) ([]entity.Message, 
 				}
 				if filter.Recipient != "" && !slices.Contains(m.To, filter.Recipient) {
 					continue
+				}
+				if resolved != nil && m.Kind == "question" {
+					if data := resolved.Get(k); data != nil {
+						if err := json.Unmarshal(data, &m.Resolution); err != nil {
+							return err
+						}
+					}
 				}
 				messages = append(messages, m)
 			}
@@ -122,10 +130,13 @@ func (tr *BoltTaskRepository) Messages(filter MessageFilter) ([]entity.Message, 
 	return messages, nil
 }
 
-func deleteThread(tx *bbolt.Tx, key []byte) error {
-	threads := tx.Bucket(threadsBucket)
-	if threads == nil || threads.Bucket(key) == nil {
-		return nil
+func deleteTaskData(tx *bbolt.Tx, key []byte) error {
+	for _, name := range [][]byte{threadsBucket, knowledgeBucket, resolutionsBucket} {
+		if taskBucket(tx, name, key) != nil {
+			if err := tx.Bucket(name).DeleteBucket(key); err != nil {
+				return err
+			}
+		}
 	}
-	return threads.DeleteBucket(key)
+	return nil
 }

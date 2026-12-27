@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"log"
+	"os"
 
 	"github.com/kakengloh/tsk/cmd"
 	"github.com/kakengloh/tsk/driver"
@@ -9,6 +11,16 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		var conflict *repository.RevisionConflict
+		if errors.As(err, &conflict) {
+			os.Exit(3)
+		}
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	// Database
 	db, err := driver.NewBolt()
 	if err != nil {
@@ -33,5 +45,5 @@ func main() {
 	}
 
 	cmd.Init(cr, tr)
-	cmd.Execute()
+	return cmd.Execute()
 }

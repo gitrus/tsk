@@ -116,6 +116,36 @@ tsk thread 1
 - Existing notes and `ls -f json` stay separate. Marking a task done keeps its
   conversation. Removing the task deletes its conversation and inbox entries.
 
+### Hand off a task without replaying the thread
+
+Use the task for status, knowledge for current agreements, and the thread for
+discussion. A decision in the thread is a proposal until recorded in knowledge.
+Ask a targeted question whenever ambiguity would change the work.
+
+```bash
+export TSK_AGENT_ID=api
+tsk know set 1 api.delimiter comma --expect 0 --ref msg:2
+tsk know set 1 api.schema --ref api/openapi.yaml
+tsk know ls 1 --key api.delimiter --history
+tsk resolve 1 --ref api.delimiter
+tsk context 1 --json
+```
+
+- Writes to knowledge and resolutions require an explicit actor via the environment or
+  `--as`. Labels are self-declared. Even a message attributed to human cannot grant approval.
+- Creating a key defaults to `--expect 0`. To edit, pass the **key revision**
+  returned by `know ls`. A stale write exits 3. With `--json`, stderr contains
+  the current record. Reconcile before retrying. Previous revisions remain accessible.
+- A reply alone leaves the question open. Resolve by global message ID. The
+  resolution and optional reference remain visible in the thread.
+- At startup, before handoff and before completion, read `context`. It returns
+  a single snapshot of status, current facts and open questions. `next_revision`
+  identifies the database snapshot, independent of the thread cursor. There is
+  no incremental context mode. For values above 512 bytes, the snapshot reports
+  `value_bytes` instead. Fetch the full value with `tsk know ls 1 --key KEY`.
+- Use `--json` or `-f json` for these commands. Deleting a task deletes its
+  knowledge and resolution history. Keep permanent decisions in source control.
+
 ### Create a new task with status, priority and due
 
 ```bash

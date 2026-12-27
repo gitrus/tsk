@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -84,7 +82,7 @@ func newMessageCommand(store repository.MessageRepository) *cobra.Command {
 				}
 			}
 			body := strings.TrimSpace(args[1])
-			if body == "" || !utf8.ValidString(body) || strings.IndexFunc(body, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) >= 0 {
+			if !validText(body) {
 				return errors.New("message must contain valid text without terminal control characters")
 			}
 			m, err := store.PostMessage(entity.Message{TaskID: id, Author: o.actor, To: to, ReplyTo: reply, Kind: o.kind, Body: body})

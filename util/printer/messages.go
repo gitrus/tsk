@@ -16,6 +16,9 @@ func (p *Printer) PrintMessage(m entity.Message, asJSON bool) error {
 	if len(m.To) > 0 {
 		route += " -> " + strings.Join(m.To, ", ")
 	}
+	if m.Resolution != nil {
+		route += " (resolved by " + strings.TrimSpace(m.Resolution.Author+" "+m.Resolution.Ref) + ")"
+	}
 	if m.ReplyTo > 0 {
 		route += fmt.Sprintf(" (reply to #%d)", m.ReplyTo)
 	}

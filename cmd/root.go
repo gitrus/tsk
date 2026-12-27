@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"log"
-
 	"github.com/spf13/cobra"
 
 	"github.com/kakengloh/tsk/repository"
@@ -20,6 +18,7 @@ func NewRootCommand() *cobra.Command {
 type taskStore interface {
 	repository.TaskRepository
 	repository.MessageRepository
+	repository.KnowledgeRepository
 }
 
 func Init(cr repository.ConfigRepository, tr taskStore) {
@@ -43,6 +42,7 @@ func Init(cr repository.ConfigRepository, tr taskStore) {
 	// tsk cmt
 	rootCmd.AddCommand(NewNoteCommand(tr))
 	rootCmd.AddCommand(newMessageCommand(tr), newThreadCommand(tr), newInboxCommand(tr))
+	rootCmd.AddCommand(newKnowCommand(tr), newResolveCommand(tr), newContextCommand(tr))
 	// tsk clean
 	rootCmd.AddCommand(NewCleanCommand())
 	// tsk notify
@@ -51,9 +51,6 @@ func Init(cr repository.ConfigRepository, tr taskStore) {
 	rootCmd.AddCommand(NewReminderCommand(cr))
 }
 
-func Execute() {
-	err := rootCmd.Execute()
-	if err != nil {
-		log.Fatalln(err)
-	}
+func Execute() error {
+	return rootCmd.Execute()
 }
