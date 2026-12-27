@@ -222,6 +222,9 @@ func (tr *BoltTaskRepository) UpdateTask(id int, data entity.Task) (entity.Task,
 		}
 
 		if data.Status != entity.TaskStatusNone {
+			if err := checkStatus(tx, t, data.Status); err != nil {
+				return err
+			}
 			t.Status = data.Status
 		}
 
@@ -272,6 +275,9 @@ func (tr *BoltTaskRepository) UpdateTaskStatus(status entity.TaskStatus, ids ...
 				// Snapshot previous status
 				fromStatus := t.Status
 
+				if err := checkStatus(tx, t, status); err != nil {
+					return err
+				}
 				// Assign new status
 				t.Status = status
 

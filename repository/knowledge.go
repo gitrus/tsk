@@ -215,6 +215,13 @@ func (tr *BoltTaskRepository) Context(id int) (entity.TaskContext, error) {
 		}
 		// The committed transaction ID covers status changes and non-message writes.
 		snapshot = entity.TaskContext{TaskID: id, Title: task.Title, Status: task.Status.String(), Knowledge: entries, OpenQuestions: questions, NextRevision: tx.ID()}
+		if b := taskBucket(tx, verificationBucket, key); b != nil {
+			v, err := loadVerification(b)
+			if err != nil {
+				return err
+			}
+			snapshot.Verification = &v
+		}
 		return nil
 	})
 	return snapshot, err

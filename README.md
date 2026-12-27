@@ -146,6 +146,51 @@ tsk context 1 --json
 - Use `--json` or `-f json` for these commands. Deleting a task deletes its
   knowledge and resolution history. Keep permanent decisions in source control.
 
+### Require independent verification before completion
+
+Use `share` once on an open task to opt in. Each code repo has a single label
+that doubles as its executor name. The code owner setting up the team coordinates
+the task. The independent test repo has its own label. Choose the repo list
+before sharing. The roster is fixed for that task. Other tasks keep plain `tsk done`.
+
+Example for task 1 with an API and a test repository in sibling directories.
+Use the same database and version of this CLI in every session.
+
+```bash
+# API executor, in the API repo
+tsk share 1 --repos api --tester tests --as api
+tsk submit 1 "$(git rev-parse HEAD)" --as api
+
+# Test executor, in the tests repo
+tsk context 1 --json
+api=$(git -C ../api rev-parse HEAD)
+suite=$(git rev-parse HEAD)
+# Run the suite against those exact checkouts. Record the observed result.
+tsk verify 1 pass --tested "api=$api" --suite "$suite" --report reports/81.json --as tests
+
+# Feature coordinator
+tsk evidence 1 --json
+tsk done 1 --verified --as api
+```
+
+For two code repos use `--repos api,web`. The web executor also runs
+`submit` as `web`. The tester supplies both tested revisions with
+`--tested "api=$api,web=$web"`. Use full Git commit IDs. Record a failing
+run with `verify 1 fail` and the same evidence flags. The CLI records reports
+without running tests or inspecting checkouts.
+
+- `context` shows pending, pass, fail or stale, the current submissions and
+  the most recent report. `evidence` lists the full report history until task deletion.
+- To replace a submission, use `submit 1 NEW_SHA --expect OLD_SHA --as api`.
+  Even returning to a previously tested revision requires fresh verification.
+  Stale or incomplete reports are rejected. Only the latest accepted result counts.
+- The coordinator closes a shared task only after a matching pass. Plain
+  `done` and `mod -s done` cannot bypass the check. Reopen with `doing`
+  before changing completed work. Reopening invalidates the old pass.
+- Keep the revision fields authoritative. A note or a knowledge key saying
+  “passed” cannot close a task. Anyone with database access can choose a
+  name or change data. Use external controls for permissions and trusted CI.
+
 ### Create a new task with status, priority and due
 
 ```bash

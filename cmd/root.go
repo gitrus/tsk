@@ -19,6 +19,7 @@ type taskStore interface {
 	repository.TaskRepository
 	repository.MessageRepository
 	repository.KnowledgeRepository
+	repository.VerificationRepository
 }
 
 func Init(cr repository.ConfigRepository, tr taskStore) {
@@ -32,7 +33,7 @@ func Init(cr repository.ConfigRepository, tr taskStore) {
 	// tsk doing
 	rootCmd.AddCommand(NewDoingCommand(tr))
 	// tsk done
-	rootCmd.AddCommand(NewDoneCommand(tr))
+	rootCmd.AddCommand(newTeamDoneCommand(tr))
 	// tsk mod
 	rootCmd.AddCommand(NewModCommand(tr))
 	// tsk rm
@@ -43,6 +44,7 @@ func Init(cr repository.ConfigRepository, tr taskStore) {
 	rootCmd.AddCommand(NewNoteCommand(tr))
 	rootCmd.AddCommand(newMessageCommand(tr), newThreadCommand(tr), newInboxCommand(tr))
 	rootCmd.AddCommand(newKnowCommand(tr), newResolveCommand(tr), newContextCommand(tr))
+	rootCmd.AddCommand(newShareCommand(tr), newSubmitCommand(tr), newVerifyCommand(tr), newEvidenceCommand(tr))
 	// tsk clean
 	rootCmd.AddCommand(NewCleanCommand())
 	// tsk notify

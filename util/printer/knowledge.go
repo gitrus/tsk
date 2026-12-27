@@ -41,6 +41,11 @@ func (p *Printer) PrintContext(s entity.TaskContext, asJSON bool) error {
 	if _, err := fmt.Fprintf(p.Stdout, "Task %d  %s  [%s]  snapshot %d\n", s.TaskID, s.Title, s.Status, s.NextRevision); err != nil {
 		return err
 	}
+	if s.Verification != nil {
+		if err := p.PrintVerification(*s.Verification, false); err != nil {
+			return err
+		}
+	}
 	if err := p.PrintKnowledge(s.Knowledge, false); err != nil {
 		return err
 	}

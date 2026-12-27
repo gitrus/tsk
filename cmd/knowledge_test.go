@@ -17,7 +17,7 @@ import (
 func teamCLI(t *testing.T, store taskStore, wantErr bool, args ...string) string {
 	t.Helper()
 	root := NewRootCommand()
-	root.AddCommand(newKnowCommand(store), newResolveCommand(store), newContextCommand(store), newMessageCommand(store), newThreadCommand(store), NewModCommand(store), NewDoneCommand(store))
+	root.AddCommand(newKnowCommand(store), newResolveCommand(store), newContextCommand(store), newMessageCommand(store), newThreadCommand(store), NewModCommand(store), newTeamDoneCommand(store), newShareCommand(store), newSubmitCommand(store), newVerifyCommand(store), newEvidenceCommand(store))
 	var out bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&out)

@@ -131,7 +131,7 @@ func (tr *BoltTaskRepository) Messages(filter MessageFilter) ([]entity.Message, 
 }
 
 func deleteTaskData(tx *bbolt.Tx, key []byte) error {
-	for _, name := range [][]byte{threadsBucket, knowledgeBucket, resolutionsBucket} {
+	for _, name := range [][]byte{threadsBucket, knowledgeBucket, resolutionsBucket, verificationBucket} {
 		if taskBucket(tx, name, key) != nil {
 			if err := tx.Bucket(name).DeleteBucket(key); err != nil {
 				return err

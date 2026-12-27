@@ -20,10 +20,11 @@ type Resolution struct {
 }
 
 type TaskContext struct {
-	TaskID        int         `json:"task_id"`
-	Title         string      `json:"title"`
-	Status        string      `json:"status"`
-	Knowledge     []Knowledge `json:"knowledge"`
-	OpenQuestions []Message   `json:"open_questions"`
-	NextRevision  int         `json:"next_revision"`
+	Verification  *Verification `json:"verification,omitempty"`
+	TaskID        int           `json:"task_id"`
+	Title         string        `json:"title"`
+	Status        string        `json:"status"`
+	Knowledge     []Knowledge   `json:"knowledge"`
+	OpenQuestions []Message     `json:"open_questions"`
+	NextRevision  int           `json:"next_revision"`
 }

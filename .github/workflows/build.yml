@@ -56,3 +56,10 @@ jobs:
           export TSK_AGENT_ID=api
           build/tsk know set 1 contract v1 --expect 0
           build/tsk context 1 --json | jq -e '.knowledge[0].value == "v1" and .open_questions == []'
+          build/tsk share 1 --repos api --tester tests
+          sha=$(git rev-parse HEAD)
+          build/tsk submit 1 "$sha"
+          if build/tsk done 1; then echo "Unexpected unverified closure"; exit 1; fi
+          build/tsk verify 1 pass --as tests --tested "api=$sha" --suite "$sha" --report smoke
+          build/tsk done 1 --verified
+          build/tsk context 1 --json | jq -e '.status == "done" and .verification.state == "pass"'
