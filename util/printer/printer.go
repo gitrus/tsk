@@ -14,7 +14,6 @@ import (
 	"github.com/xeonx/timeago"
 
 	"github.com/kakengloh/tsk/entity"
-	"github.com/kakengloh/tsk/util"
 )
 
 type Printer struct {
@@ -155,9 +154,9 @@ func (p *Printer) PrintTaskListJSON(tasks []entity.Task) {
 func (p *Printer) PrintTaskBoard(todo, doing, done entity.TaskList) error {
 	table := p.newTable()
 	table.Header(
-		"\x1b[1;94m"+util.CapitalizeString(entity.TaskStatusTodo.String())+"\x1b[0m",
-		"\x1b[1;93m"+util.CapitalizeString(entity.TaskStatusDoing.String())+"\x1b[0m",
-		"\x1b[1;92m"+util.CapitalizeString(entity.TaskStatusDone.String())+"\x1b[0m",
+		"\x1b[1;94m"+entity.TaskStatusTodo.DisplayName()+"\x1b[0m",
+		"\x1b[1;93m"+entity.TaskStatusDoing.DisplayName()+"\x1b[0m",
+		"\x1b[1;92m"+entity.TaskStatusDone.DisplayName()+"\x1b[0m",
 	)
 	lists := []entity.TaskList{todo, doing, done}
 	row := make([]string, len(lists))
@@ -187,7 +186,7 @@ func (p *Printer) PrintStatusUpdate(title string, from, to entity.TaskStatus, pa
 }
 
 func ColoredStatus(status entity.TaskStatus) string {
-	s := util.CapitalizeString(status.String())
+	s := status.DisplayName()
 
 	switch status {
 	case entity.TaskStatusTodo:
@@ -202,7 +201,7 @@ func ColoredStatus(status entity.TaskStatus) string {
 }
 
 func ColoredPriority(status entity.TaskPriority) string {
-	s := util.CapitalizeString(status.String())
+	s := status.DisplayName()
 
 	switch status {
 	case entity.TaskPriorityLow:
