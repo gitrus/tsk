@@ -11,10 +11,9 @@ import (
 	"github.com/fatih/color"
 	"github.com/olekukonko/tablewriter"
 	"github.com/olekukonko/tablewriter/tw"
-	"github.com/xeonx/timeago"
 
 	"github.com/kakengloh/tsk/entity"
-	"github.com/kakengloh/tsk/util"
+	"github.com/kakengloh/tsk/pkg/timefmt"
 )
 
 type Printer struct {
@@ -62,6 +61,7 @@ func (p *Printer) printTasks(tasks []entity.Task, caption string) error {
 		headers[i] = "\x1b[1m" + h + "\x1b[0m"
 	}
 	table.Header(headers)
+	now := time.Now()
 	for _, t := range tasks {
 		// Status formatting
 		status := ColoredStatus(t.Status)
@@ -76,28 +76,16 @@ func (p *Printer) printTasks(tasks []entity.Task, caption string) error {
 		}
 		notes = strings.TrimSuffix(notes, "\n")
 
-		// Calculate time ago
-		// Show relative time by default
-		created := timeago.English.Format(t.CreatedAt)
-		// If duration is at least a week, show the exact date
-		if time.Since(t.CreatedAt).Hours() >= 168 {
-			created = t.CreatedAt.Format("2006-01-02")
-		}
-
-		// Calculate due
-		due := ""
-		if !t.Due.IsZero() {
-			if time.Now().Before(t.Due) {
-				// Before due
-				if time.Until(t.Due).Hours() > 24 {
-					due = t.Due.Format("2006-01-02 15:04")
-				} else {
-					due = timeago.English.Format(t.Due)
-				}
-			} else {
-				// Over due
-				due = color.HiRedString(timeago.English.Format(t.Due))
-			}
+		created := timefmt.Relative(t.CreatedAt, now)
+		var due string
+		switch {
+		case t.Due.IsZero():
+		case t.Due.Sub(now) > 24*time.Hour:
+			due = t.Due.Format("2006-01-02 15:04")
+		case t.Due.After(now):
+			due = timefmt.Relative(t.Due, now)
+		default:
+			due = color.HiRedString(timefmt.Relative(t.Due, now))
 		}
 
 		if err := table.Append([]string{strconv.Itoa(t.ID), t.Title, status, priority, created, due, notes}); err != nil {
@@ -155,9 +143,9 @@ func (p *Printer) PrintTaskListJSON(tasks []entity.Task) {
 func (p *Printer) PrintTaskBoard(todo, doing, done entity.TaskList) error {
 	table := p.newTable()
 	table.Header(
-		"\x1b[1;94m"+util.CapitalizeString(entity.TaskStatusTodo.String())+"\x1b[0m",
-		"\x1b[1;93m"+util.CapitalizeString(entity.TaskStatusDoing.String())+"\x1b[0m",
-		"\x1b[1;92m"+util.CapitalizeString(entity.TaskStatusDone.String())+"\x1b[0m",
+		"\x1b[1;94m"+entity.TaskStatusTodo.DisplayName()+"\x1b[0m",
+		"\x1b[1;93m"+entity.TaskStatusDoing.DisplayName()+"\x1b[0m",
+		"\x1b[1;92m"+entity.TaskStatusDone.DisplayName()+"\x1b[0m",
 	)
 	lists := []entity.TaskList{todo, doing, done}
 	row := make([]string, len(lists))
@@ -187,7 +175,7 @@ func (p *Printer) PrintStatusUpdate(title string, from, to entity.TaskStatus, pa
 }
 
 func ColoredStatus(status entity.TaskStatus) string {
-	s := util.CapitalizeString(status.String())
+	s := status.DisplayName()
 
 	switch status {
 	case entity.TaskStatusTodo:
@@ -202,7 +190,7 @@ func ColoredStatus(status entity.TaskStatus) string {
 }
 
 func ColoredPriority(status entity.TaskPriority) string {
-	s := util.CapitalizeString(status.String())
+	s := status.DisplayName()
 
 	switch status {
 	case entity.TaskPriorityLow:

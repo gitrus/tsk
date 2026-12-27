@@ -42,6 +42,20 @@ func (p TaskPriority) String() string {
 	return TaskPriorityToString[p]
 }
 
+// DisplayName returns the label shown in terminal output.
+func (p TaskPriority) DisplayName() string {
+	switch p {
+	case TaskPriorityLow:
+		return "Low"
+	case TaskPriorityMedium:
+		return "Medium"
+	case TaskPriorityHigh:
+		return "High"
+	default:
+		return ""
+	}
+}
+
 type TaskStatus int
 
 const (
@@ -67,6 +81,20 @@ var TaskStatusFromString = map[string]TaskStatus{
 
 func (s TaskStatus) String() string {
 	return TaskStatusToString[s]
+}
+
+// DisplayName returns the label shown in terminal output.
+func (s TaskStatus) DisplayName() string {
+	switch s {
+	case TaskStatusTodo:
+		return "Todo"
+	case TaskStatusDoing:
+		return "Doing"
+	case TaskStatusDone:
+		return "Done"
+	default:
+		return ""
+	}
 }
 
 type TaskFilters struct {
