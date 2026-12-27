@@ -1,3 +1,6 @@
 bolt.db
 tsk
 bin
+/build/
+/tmp/
+.env.local
