@@ -70,6 +70,52 @@ tsk new 'make coffee'
 
 <img width="600" alt="tsk new output" src="https://user-images.githubusercontent.com/40446720/186668426-a5908430-c1db-4529-9206-6033571cff85.png">
 
+### Share a feature across repositories
+
+Build this branch with `go build -o build/tsk .` and use that binary for every
+participant. The upstream release does not include these commands. Share one
+task ID across the repositories involved in a feature. Each executor owns one
+repo, including the test repo. Advisors can follow requests across tasks.
+
+All participants must use the same local database. By default this is
+`~/.local/share/tsk/bolt.db`. To isolate a team, set `XDG_DATA_HOME` to the same
+absolute directory in each session. The database is independent of the working
+directory.
+
+For a new database, the first task and message both have ID 1. Otherwise use
+the IDs returned by `new` and `msg`.
+
+```bash
+tsk new 'Export invoices as CSV'
+
+# Set TSK_AGENT_ID once per session, or use --as for a single command.
+export TSK_AGENT_ID=api
+tsk msg 1 'Which delimiter should we export?' --kind question --to astra,opus
+tsk inbox --as astra -f json
+tsk msg 1 'The importer expects commas.' --as astra --kind finding --reply-to 1
+tsk msg 1 'Include a quoted comma in the fixture.' --as opus --kind idea --to tests
+
+# With one code repo, address tests. Add web for a second code repo.
+tsk msg 1 'Use commas to match the importer.' --kind decision --to tests,web
+tsk inbox --as tests -f json
+tsk thread 1 --kind decision -f json
+tsk thread 1
+```
+
+- A message belongs to one task. Kinds are `message` (default), `question`,
+  `idea`, `finding` and `decision`. Use `--kind` on either reader to filter.
+- `--to` adds a message to named inboxes. Without it, a reply goes to the
+  parent author and a new post appears only in the thread. Names are
+  case-sensitive labels, defaulting to `human`. Everyone with database access
+  can read the thread. Names do not enforce permissions or repo ownership.
+- Check `inbox` and `thread` at task checkpoints. They never mark messages read
+  or wake agents. Save the last processed message ID per query and pass
+  `--after ID` to get newer entries. IDs increase across all tasks in a database.
+- `-f json` returns the saved object for `msg` and an array for the readers,
+  including `[]` when empty. Use `task_id` and `id` to reply.
+- Existing notes and `ls -f json` stay separate. Marking a task done keeps its
+  conversation. Removing the task deletes its conversation and inbox entries.
+
 ### Create a new task with status, priority and due
 
 ```bash

@@ -319,7 +319,11 @@ func (tr *BoltTaskRepository) DeleteTask(ids ...int) error {
 
 			err := tr.DB.Batch(func(tx *bbolt.Tx) error {
 				b := tx.Bucket([]byte("Task"))
-				return b.Delete(util.Itob(id))
+				key := util.Itob(id)
+				if err := deleteThread(tx, key); err != nil {
+					return err
+				}
+				return b.Delete(key)
 			})
 
 			ch <- err

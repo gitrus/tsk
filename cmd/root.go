@@ -17,7 +17,12 @@ func NewRootCommand() *cobra.Command {
 	}
 }
 
-func Init(cr repository.ConfigRepository, tr repository.TaskRepository) {
+type taskStore interface {
+	repository.TaskRepository
+	repository.MessageRepository
+}
+
+func Init(cr repository.ConfigRepository, tr taskStore) {
 	rootCmd = NewRootCommand()
 	// tsk ls
 	rootCmd.AddCommand(NewLsCommand(tr))
@@ -37,6 +42,7 @@ func Init(cr repository.ConfigRepository, tr repository.TaskRepository) {
 	rootCmd.AddCommand(NewBoardCommand(tr))
 	// tsk cmt
 	rootCmd.AddCommand(NewNoteCommand(tr))
+	rootCmd.AddCommand(newMessageCommand(tr), newThreadCommand(tr), newInboxCommand(tr))
 	// tsk clean
 	rootCmd.AddCommand(NewCleanCommand())
 	// tsk notify
