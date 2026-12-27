@@ -22,7 +22,12 @@ type taskStore interface {
 }
 
 func Init(cr repository.ConfigRepository, tr taskStore) {
-	rootCmd = NewRootCommand()
+	rootCmd = NewCommand(cr, tr)
+}
+
+// NewCommand returns the complete CLI with fresh flag state for each invocation.
+func NewCommand(cr repository.ConfigRepository, tr taskStore) *cobra.Command {
+	rootCmd := NewRootCommand()
 	// tsk ls
 	rootCmd.AddCommand(NewLsCommand(tr))
 	// tsk new
@@ -49,6 +54,7 @@ func Init(cr repository.ConfigRepository, tr taskStore) {
 	rootCmd.AddCommand(NewNotifyCommand(cr, tr))
 	// tsk reminder
 	rootCmd.AddCommand(NewReminderCommand(cr))
+	return rootCmd
 }
 
 func Execute() error {

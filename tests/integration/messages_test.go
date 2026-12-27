@@ -1,53 +1,18 @@
-package cmd
+package integration_test
 
 import (
-	"bytes"
 	"encoding/json"
-	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
-	"go.etcd.io/bbolt"
 
 	"github.com/kakengloh/tsk/entity"
 	"github.com/kakengloh/tsk/repository"
 )
 
-func discussionStore(t *testing.T) *repository.BoltTaskRepository {
-	t.Helper()
-	t.Setenv("TSK_AGENT_ID", "")
-	db, err := bbolt.Open(filepath.Join(t.TempDir(), "test.db"), 0600, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	store, err := repository.NewBoltTaskRepository(db)
-	require.NoError(t, err)
-	for _, title := range []string{"Export CSV", "Import CSV"} {
-		_, err = store.CreateTask(title, entity.TaskPriorityLow, entity.TaskStatusTodo, time.Time{}, "original note")
-		require.NoError(t, err)
-	}
-	return store
-}
-
-func executeDiscussion(store repository.MessageRepository, args ...string) (string, error) {
-	c := NewRootCommand()
-	c.AddCommand(newMessageCommand(store), newThreadCommand(store), newInboxCommand(store))
-	var out bytes.Buffer
-	c.SetOut(&out)
-	c.SetErr(&out)
-	c.SetArgs(args)
-	err := c.Execute()
-	return out.String(), err
-}
-
 func TestSharedTaskConversation(t *testing.T) {
-	store := discussionStore(t)
-	run := func(args ...string) string {
-		t.Helper()
-		out, err := executeDiscussion(store, args...)
-		require.NoError(t, err)
-		return out
-	}
+	cli := newCLI(t)
+	run := cli.run
 	require.JSONEq(t, "[]", run("thread", "1", "-f", "json"))
 	t.Setenv("TSK_AGENT_ID", "api")
 	var q entity.Message
@@ -73,14 +38,14 @@ func TestSharedTaskConversation(t *testing.T) {
 	require.Len(t, entries, 2)
 	require.Equal(t, uint64(2), entries[0].ID)
 	require.Equal(t, uint64(4), entries[1].ID)
-	require.NoError(t, store.DeleteTask(1))
+	run("rm", "1")
 	require.NotContains(t, run("inbox", "--as", "astra"), "Delimiter?")
 	require.Contains(t, run("inbox", "--as", "astra"), "Other task")
 }
 
 func TestRejectedMessagesDoNotAppend(t *testing.T) {
-	store := discussionStore(t)
-	out, err := executeDiscussion(store, "msg", "1", "Try tabs", "--kind", "idea")
+	cli := newCLI(t)
+	out, err := cli.execute("msg", "1", "Try tabs", "--kind", "idea")
 	require.NoError(t, err)
 	require.Contains(t, out, "human  [idea]")
 	for _, args := range [][]string{
@@ -89,12 +54,12 @@ func TestRejectedMessagesDoNotAppend(t *testing.T) {
 		{"2", "message", "--reply-to", "1"}, {"2", "message", "--reply-to", "0"},
 		{"2", "message", "--reply-to", "999"}, {"2", "\x1b[2J"}, {"0", "text"}, {"999", "text"},
 	} {
-		_, err := executeDiscussion(store, append([]string{"msg"}, args...)...)
+		_, err := cli.execute(append([]string{"msg"}, args...)...)
 		require.Error(t, err, "%v", args)
 	}
-	out, err = executeDiscussion(store, "thread", "2", "-f", "json")
+	out, err = cli.execute("thread", "2", "-f", "json")
 	require.NoError(t, err)
 	require.JSONEq(t, "[]", out)
-	_, err = executeDiscussion(store, "thread", "999")
+	_, err = cli.execute("thread", "999")
 	require.ErrorIs(t, err, repository.ErrTaskNotFound)
 }
