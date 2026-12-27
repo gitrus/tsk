@@ -204,13 +204,3 @@ We welcome all feature requests and pull requests! 🙋
   <a href="https://www.buymeacoffee.com/kakengloh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 54px !important;width: 217px !important;" ></a>
   <a href="https://www.producthunt.com/posts/tsk?utm_source=badge-featured&utm_medium=badge&utm_souce=badge-tsk" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=357125&theme=light" alt="tsk - Organize&#0032;tasks&#0032;right&#0032;in&#0032;your&#0032;terminal | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </p>
-
-## Development
-
-Use Go 1.27, just, golangci-lint v2.13.2 and jq. The justfile loads an optional
-local `.env.local` and uses the installed Go toolchain.
-
-Run `just fmt` to format Go sources and `just check` to check module tidiness,
-lint, build `build/tsk`, run race-enabled tests and verify JSON output against
-a temporary database. Run `just smoke` to repeat the CLI check on its own.
-The Makefile remains available for cross-platform release builds.

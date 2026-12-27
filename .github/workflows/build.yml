@@ -29,25 +29,23 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Install just
-        uses: taiki-e/install-action@v2
-        with:
-          tool: just
+      - name: Check module files
+        run: go mod tidy -diff
 
-      - name: Install golangci-lint
+      - name: Lint
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.13.2
-          install-only: true
-
-      - name: Lint
-        run: just lint
 
       - name: Build
-        run: just build
+        run: go build -trimpath -o build/tsk .
 
       - name: Test
-        run: just unit
+        run: go test -race ./...
 
       - name: Smoke test
-        run: just smoke
+        shell: bash
+        run: |
+          export XDG_DATA_HOME="$(mktemp -d)"
+          build/tsk new 'smoke task' >/dev/null
+          build/tsk ls -f json | jq -e 'length == 1 and .[0].title == "smoke task" and .[0].id == 1'

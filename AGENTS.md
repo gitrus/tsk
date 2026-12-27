@@ -1,6 +1,6 @@
 # Working on tsk
 
-Read CLAUDE.md and README.md before editing. Prefer rg for searches.
+Read README.md before editing. Prefer rg for searches.
 Check for .env.local before running commands. Keep local settings and secrets out of Git.
 
 ## Go
@@ -14,5 +14,7 @@ Check for .env.local before running commands. Keep local settings and secrets ou
 
 ## Verification
 
-Run just fmt and just check. Inspect git diff --check and the staged diff.
+Format with `golangci-lint fmt`. Run `go mod tidy -diff`, `golangci-lint run ./...`,
+`go build ./...` and `go test -race ./...`. Inspect `git diff --check` and the staged diff.
+Use the existing Makefile for cross-platform release builds.
 Keep binaries in build/ and scratch files in tmp/. Report failed or skipped checks.
