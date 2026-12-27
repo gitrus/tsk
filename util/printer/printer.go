@@ -111,7 +111,7 @@ func (p *Printer) render(table *tablewriter.Table, caption string) error {
 	return err
 }
 
-func (p *Printer) PrintTaskListJSON(tasks []entity.Task) {
+func (p *Printer) PrintTaskListJSON(tasks []entity.Task) error {
 	results := make([]map[string]interface{}, len(tasks))
 
 	for i, t := range tasks {
@@ -132,12 +132,9 @@ func (p *Printer) PrintTaskListJSON(tasks []entity.Task) {
 		}
 	}
 
-	b, err := json.MarshalIndent(results, "", "  ")
-	if err != nil {
-		fmt.Println("JSON marshal error")
-		return
-	}
-	_, _ = fmt.Fprintln(p.Stdout, string(b))
+	encoder := json.NewEncoder(p.Stdout)
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(results)
 }
 
 func (p *Printer) PrintTaskBoard(todo, doing, done entity.TaskList) error {

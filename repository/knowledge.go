@@ -15,7 +15,6 @@ import (
 type KnowledgeRepository interface {
 	SetKnowledge(int, entity.Knowledge, int) (entity.Knowledge, error)
 	Knowledge(int, string, bool) ([]entity.Knowledge, error)
-	ResolveQuestion(uint64, entity.Resolution) (entity.Message, error)
 	Context(int) (entity.TaskContext, error)
 }
 
@@ -133,44 +132,6 @@ func (tr *BoltTaskRepository) Knowledge(id int, filter string, history bool) ([]
 	return entries, err
 }
 
-func (tr *BoltTaskRepository) ResolveQuestion(id uint64, r entity.Resolution) (entity.Message, error) {
-	var m entity.Message
-	if r.Author == "" {
-		return m, errors.New("resolution requires an author")
-	}
-	err := tr.DB.Update(func(tx *bbolt.Tx) error {
-		threads := tx.Bucket(threadsBucket)
-		if threads != nil {
-			// Global IDs also cover questions from before resolution support.
-			c := threads.Cursor()
-			for k, _ := c.First(); k != nil; k, _ = c.Next() {
-				data := threads.Bucket(k).Get(messageKey(id))
-				if data == nil {
-					continue
-				}
-				if err := json.Unmarshal(data, &m); err != nil {
-					return err
-				}
-				if m.Kind != "question" {
-					return fmt.Errorf("message #%d is not a question", id)
-				}
-				resolved, err := makeTaskBucket(tx, resolutionsBucket, k)
-				if err != nil {
-					return err
-				}
-				if resolved.Get(messageKey(id)) != nil {
-					return fmt.Errorf("question #%d already resolved", id)
-				}
-				r.ResolvedAt = time.Now().UTC()
-				m.Resolution = &r
-				return putJSON(resolved, messageKey(id), r)
-			}
-		}
-		return fmt.Errorf("question #%d not found", id)
-	})
-	return m, err
-}
-
 func (tr *BoltTaskRepository) Context(id int) (entity.TaskContext, error) {
 	var snapshot entity.TaskContext
 	err := tr.DB.View(func(tx *bbolt.Tx) error {
@@ -193,28 +154,12 @@ func (tr *BoltTaskRepository) Context(id int) (entity.TaskContext, error) {
 				entries[i].Value = ""
 			}
 		}
-		questions := []entity.Message{}
-		if thread := taskBucket(tx, threadsBucket, key); thread != nil {
-			resolved := taskBucket(tx, resolutionsBucket, key)
-			err := thread.ForEach(func(k, data []byte) error {
-				if resolved != nil && resolved.Get(k) != nil {
-					return nil
-				}
-				var msg entity.Message
-				if err := json.Unmarshal(data, &msg); err != nil {
-					return err
-				}
-				if msg.Kind == "question" {
-					questions = append(questions, msg)
-				}
-				return nil
-			})
-			if err != nil {
-				return err
-			}
+		state, err := threadState(tx, key)
+		if err != nil {
+			return err
 		}
 		// The committed transaction ID covers status changes and non-message writes.
-		snapshot = entity.TaskContext{TaskID: id, Title: task.Title, Status: task.Status.String(), Knowledge: entries, OpenQuestions: questions, NextRevision: tx.ID()}
+		snapshot = entity.TaskContext{TaskID: id, Title: task.Title, Status: task.Status.String(), Knowledge: entries, Thread: state, NextRevision: tx.ID()}
 		return nil
 	})
 	return snapshot, err

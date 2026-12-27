@@ -46,18 +46,10 @@ func (p *Printer) PrintContext(s entity.TaskContext, asJSON bool) error {
 	}
 	for _, item := range s.Knowledge {
 		if item.ValueBytes > 0 {
-			if _, err := fmt.Fprintf(p.Stdout, "Read full value: tsk know ls %d --key %s\n", s.TaskID, item.Key); err != nil {
+			if _, err := fmt.Fprintf(p.Stdout, "Read full value: tsk know ls %d %s\n", s.TaskID, item.Key); err != nil {
 				return err
 			}
 		}
 	}
-	if _, err := fmt.Fprintf(p.Stdout, "Open questions: %d\n", len(s.OpenQuestions)); err != nil {
-		return err
-	}
-	for _, m := range s.OpenQuestions {
-		if err := p.PrintMessage(m, false); err != nil {
-			return err
-		}
-	}
-	return nil
+	return p.PrintThreadState(s.Thread, false)
 }

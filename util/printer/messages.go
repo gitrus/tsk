@@ -22,7 +22,10 @@ func (p *Printer) PrintMessage(m entity.Message, asJSON bool) error {
 	if m.ReplyTo > 0 {
 		route += fmt.Sprintf(" (reply to #%d)", m.ReplyTo)
 	}
-	_, err := fmt.Fprintf(p.Stdout, "%s  task %d  #%d  %s  [%s] %s\n", m.CreatedAt.Local().Format("2006-01-02 15:04"), m.TaskID, m.ID, route, m.Kind, strings.ReplaceAll(m.Body, "\n", "\n    "))
+	if m.Label != "" {
+		route += "  [" + m.Label + "]"
+	}
+	_, err := fmt.Fprintf(p.Stdout, "%s  task %d  #%d  %s  %s\n", m.CreatedAt.Local().Format("2006-01-02 15:04"), m.TaskID, m.ID, route, strings.ReplaceAll(m.Body, "\n", "\n    "))
 	return err
 }
 
@@ -40,4 +43,34 @@ func (p *Printer) PrintMessages(messages []entity.Message, asJSON bool) error {
 		}
 	}
 	return nil
+}
+
+func (p *Printer) PrintThreadState(state entity.ThreadState, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(p.Stdout).Encode(state)
+	}
+	if state.Status == "" {
+		return nil
+	}
+	_, err := fmt.Fprintf(p.Stdout, "Thread  %s  r%d\n", state.Status, state.Revision)
+	return err
+}
+
+func (p *Printer) PrintThread(thread entity.Thread, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(p.Stdout).Encode(thread)
+	}
+	if err := p.PrintThreadState(thread.ThreadState, false); err != nil {
+		return err
+	}
+	for _, change := range thread.StatusHistory {
+		msg := ""
+		if change.MessageID != 0 {
+			msg = fmt.Sprintf("  #%d", change.MessageID)
+		}
+		if _, err := fmt.Fprintf(p.Stdout, "%s  %s  %s%s\n", change.At.Local().Format("2006-01-02 15:04"), change.Status, change.Actor, msg); err != nil {
+			return err
+		}
+	}
+	return p.PrintMessages(thread.Messages, false)
 }

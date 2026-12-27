@@ -20,7 +20,7 @@ type cliFixture struct {
 
 func newCLI(t *testing.T) *cliFixture {
 	t.Helper()
-	t.Setenv("TSK_AGENT_ID", "")
+	t.Setenv("TSK_ACTOR", "")
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	db, err := bbolt.Open(filepath.Join(t.TempDir(), "test.db"), 0600, nil)
 	require.NoError(t, err)
@@ -57,4 +57,16 @@ func (c *cliFixture) reject(args ...string) string {
 	out, err := c.execute(args...)
 	require.Error(c.t, err, "%q", args)
 	return out
+}
+
+func TestJSONOutputOptions(t *testing.T) {
+	cli := newCLI(t)
+	cli.run("msg", "1", "@local hello")
+	for _, args := range [][]string{{"ls"}, {"thread", "1"}, {"inbox"}, {"context", "1"}, {"know", "history", "1"}} {
+		long := cli.run(append(args, "--json")...)
+		require.JSONEq(t, long, cli.run(append(args, "-f", "json")...))
+	}
+	require.JSONEq(t, "[]", cli.run("ls", "-s", "done", "--json"))
+	cli.reject("ls", "--json", "-f", "table")
+	cli.reject("msg", "1", "conflict", "--json", "-f", "text")
 }

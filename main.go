@@ -13,7 +13,8 @@ import (
 func main() {
 	if err := run(); err != nil {
 		var conflict *repository.RevisionConflict
-		if errors.As(err, &conflict) {
+		var threadConflict *repository.ThreadConflict
+		if errors.As(err, &conflict) || errors.As(err, &threadConflict) {
 			os.Exit(3)
 		}
 		os.Exit(1)
