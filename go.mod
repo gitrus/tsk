@@ -8,7 +8,6 @@ require (
 	github.com/olekukonko/tablewriter v1.1.5
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
-	github.com/xeonx/timeago v1.0.0-rc5
 	go.etcd.io/bbolt v1.5.1
 	go.uber.org/mock v0.6.0
 )

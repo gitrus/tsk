@@ -7,9 +7,9 @@ import (
 
 	"github.com/gen2brain/beeep"
 	"github.com/spf13/cobra"
-	"github.com/xeonx/timeago"
 
 	"github.com/kakengloh/tsk/entity"
+	"github.com/kakengloh/tsk/pkg/timefmt"
 	"github.com/kakengloh/tsk/repository"
 )
 
@@ -43,12 +43,13 @@ func NewNotifyCommand(cr repository.ConfigRepository, tr repository.TaskReposito
 				return fmt.Errorf("failed to list tasks: %w", err)
 			}
 
+			now := time.Now()
 			for _, t := range tasks {
-				min := int(time.Until(t.Due).Round(time.Minute).Minutes())
+				min := int(t.Due.Sub(now).Round(time.Minute).Minutes())
 				if !slices.Contains(remindInMinutes, min) {
 					continue
 				}
-				msg := timeago.English.Format(t.Due)
+				msg := timefmt.Relative(t.Due, now)
 				if err := beeep.Alert(t.Title, msg, ""); err != nil {
 					return fmt.Errorf("notify task %d: %w", t.ID, err)
 				}

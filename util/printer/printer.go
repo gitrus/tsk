@@ -11,9 +11,9 @@ import (
 	"github.com/fatih/color"
 	"github.com/olekukonko/tablewriter"
 	"github.com/olekukonko/tablewriter/tw"
-	"github.com/xeonx/timeago"
 
 	"github.com/kakengloh/tsk/entity"
+	"github.com/kakengloh/tsk/pkg/timefmt"
 )
 
 type Printer struct {
@@ -61,6 +61,7 @@ func (p *Printer) printTasks(tasks []entity.Task, caption string) error {
 		headers[i] = "\x1b[1m" + h + "\x1b[0m"
 	}
 	table.Header(headers)
+	now := time.Now()
 	for _, t := range tasks {
 		// Status formatting
 		status := ColoredStatus(t.Status)
@@ -75,28 +76,16 @@ func (p *Printer) printTasks(tasks []entity.Task, caption string) error {
 		}
 		notes = strings.TrimSuffix(notes, "\n")
 
-		// Calculate time ago
-		// Show relative time by default
-		created := timeago.English.Format(t.CreatedAt)
-		// If duration is at least a week, show the exact date
-		if time.Since(t.CreatedAt).Hours() >= 168 {
-			created = t.CreatedAt.Format("2006-01-02")
-		}
-
-		// Calculate due
-		due := ""
-		if !t.Due.IsZero() {
-			if time.Now().Before(t.Due) {
-				// Before due
-				if time.Until(t.Due).Hours() > 24 {
-					due = t.Due.Format("2006-01-02 15:04")
-				} else {
-					due = timeago.English.Format(t.Due)
-				}
-			} else {
-				// Over due
-				due = color.HiRedString(timeago.English.Format(t.Due))
-			}
+		created := timefmt.Relative(t.CreatedAt, now)
+		var due string
+		switch {
+		case t.Due.IsZero():
+		case t.Due.Sub(now) > 24*time.Hour:
+			due = t.Due.Format("2006-01-02 15:04")
+		case t.Due.After(now):
+			due = timefmt.Relative(t.Due, now)
+		default:
+			due = color.HiRedString(timefmt.Relative(t.Due, now))
 		}
 
 		if err := table.Append([]string{strconv.Itoa(t.ID), t.Title, status, priority, created, due, notes}); err != nil {
