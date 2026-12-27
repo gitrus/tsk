@@ -20,7 +20,15 @@ type BoltTaskRepository struct {
 }
 
 func NewBoltTaskRepository(db *bbolt.DB) (*BoltTaskRepository, error) {
-	err := db.Update(func(tx *bbolt.Tx) error {
+	ready, err := bucketReady(db, "Task", "")
+	if err != nil {
+		return nil, err
+	}
+	if ready {
+		return &BoltTaskRepository{db}, nil
+	}
+
+	err = db.Update(func(tx *bbolt.Tx) error {
 		_, err := tx.CreateBucketIfNotExists([]byte("Task"))
 		return err
 	})

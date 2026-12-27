@@ -37,7 +37,7 @@ func NewBolt() (*bbolt.DB, error) {
 
 	path := filepath.Join(datadir, "bolt.db")
 
-	return bbolt.Open(path, 0600, &bbolt.Options{Timeout: time.Second})
+	return bbolt.Open(path, 0600, &bbolt.Options{Timeout: 5 * time.Second})
 }
 
 func RemoveBolt() error {
