@@ -60,3 +60,15 @@ jobs:
           build/tsk know set 1 room B --expect 0
           build/tsk know history 1 room --json | jq -e 'length == 1 and .[0].value == "B"'
           build/tsk context 1 --json | jq -e '.knowledge[0].value == "B" and .thread.status == "open" and .thread.revision == 4'
+          rev=$(build/tsk show 1 --json | jq -er .revision)
+          build/tsk msg 1 'Room B is unavailable' --as lee
+          status=0
+          build/tsk field set 1 room C --expect "$rev" --json >out.json 2>err.json || status=$?
+          test "$status" -eq 3
+          test ! -s out.json
+          jq -e '.error == "revision_conflict" and .current.id == 1' err.json
+          build/tsk field history 1 room --json | jq -e 'length == 1 and .[0].value == "B"'
+          rev=$(jq -er .current.revision err.json)
+          rev=$(build/tsk field rm 1 room --expect "$rev" --json | jq -er .revision)
+          build/tsk thread resolve 1 --expect "$rev" --json | jq -e '.thread.status == "resolved"'
+          build/tsk show 1 --json | jq -e '.fields == [] and .message_count == 4 and .status == "todo"'

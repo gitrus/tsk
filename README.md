@@ -70,83 +70,98 @@ tsk new 'make coffee'
 
 <img width="600" alt="tsk new output" src="https://user-images.githubusercontent.com/40446720/186668426-a5908430-c1db-4529-9206-6033571cff85.png">
 
+### Inspect a task
+
+```bash
+tsk show 1
+tsk show 1 --json
+```
+
+`show` reads one task, including its notes, custom fields and discussion
+summary. Its JSON includes the same task properties as `ls -f json`, plus
+`revision`, `fields`, `message_count` and `thread`. Use `thread 1` for the
+messages. The examples below assume task 1 exists.
+
 ### Discuss a task
-
-Build this branch with `go build -o build/tsk .` and use the same build in
-every session. The default database is `~/.local/share/tsk/bolt.db`. To share
-a separate database across working directories, set `XDG_DATA_HOME` to the same
-absolute directory in each session.
-
-This example assumes a fresh database. Otherwise use the IDs from `new` and `msg`.
 
 ```bash
 export TSK_ACTOR=sam
-tsk new 'Plan a workshop'
 tsk msg 1 '@lee Which room did we book?' --label question
 tsk inbox --as lee
 tsk msg 1 '@sam Room B' --as lee
-tsk thread 1 --json
-tsk resolve 1 --expect 2
+tsk thread 1
+tsk thread resolve 1
 tsk thread 1 --history
 ```
 
-- `--as` overrides `TSK_ACTOR`. Both `msg` and `inbox` default to `local`.
-  Names are self-declared. Anyone with database access can read the thread.
-- Mention participants anywhere with `@lee @pat`. Names are case-sensitive.
-  Start names with a letter or digit and use letters, digits, underscores,
-  hyphens, or internal periods. Each name appears once in the recipient list.
-  Email addresses and names inside backticks
-  are ignored. Use `#ID` as a plain-text message reference.
-- Filter `thread` or `inbox` with `--label NAME` or `--after ID`. Message IDs
-  increase across all tasks. Reading leaves the inbox intact.
-- Use `--json` or `-f json` for these commands, `ls`, and the commands below.
-  `inbox` returns an array. `thread` returns an object with `task_id`, `revision`,
-  `messages`, and, after the first post, `status`.
+Each task has one local discussion. The first message opens it. A message
+after resolution reopens it, even on a completed task. Resolving a discussion
+leaves task status unchanged. Empty and already resolved discussions cannot
+be resolved.
 
-### Resolve a discussion
+- `--as` overrides `TSK_ACTOR`, which defaults to `local`. Anyone with access
+  to the database can read messages and choose a name.
+- Names are case-sensitive. Start with a letter or digit and use letters,
+  digits, underscores, hyphens or internal periods. Mentions in email addresses
+  and backtick-delimited code are ignored.
+- `inbox` lists mentions across tasks. Reading leaves the inbox intact.
+  Both `thread` and `inbox` accept `--label NAME` and `--after ID` to filter
+  messages. IDs increase across all tasks. Filters leave the thread's current
+  status and `--history` intact.
 
-Each task has one thread. The first message opens it. `resolve TASK` marks the
-whole thread resolved. Any subsequent message reopens it, even on a completed
-task. Changing thread status leaves task status alone, and vice versa.
-
-- `thread TASK --history` adds `status_history` with the actor and time of
-  each transition. Opening and reopening also record the triggering message ID.
-  Message filters leave the current state and history intact.
-- Each message and resolution advances the thread revision. When several
-  participants are active, read the full thread and use `resolve TASK --expect REV`
-  with its revision. If another message arrives first, the command exits with
-  code 3. Read the new discussion before trying again.
-- Resolving an empty or already resolved thread fails. Labels are optional and
-  have no effect on status.
-
-### Keep current facts and their history
+### Keep custom fields
 
 ```bash
-tsk know set 1 room 'Room B' --ref msg:2
-tsk know ls 1 room
-tsk context 1 --json
-tsk know history 1 room
+tsk field set 1 room 'Room B' --ref msg:2
+tsk field set 1 agenda --ref agenda.md
+tsk field ls 1
+tsk field set 1 room 'Room C'
+tsk field rm 1 room
+tsk field history 1 room
 ```
 
-- `know set` and `resolve` require `TSK_ACTOR` or `--as`. A fact can have a
-  value, a reference, or both. Omit the key from `know ls` or `know history`
-  to read all keys for a task.
-- Creating a key defaults to `--expect 0`. To update it, pass `--expect REV`
-  with the key's current revision from `know ls`. A stale write exits with
-  code 3. For either kind of conflict, `--json` reports the current state on stderr.
-- `context` shows task status, current facts, and the thread's current status
-  and revision. `next_revision` identifies the database snapshot. Values over
-  512 bytes are represented by `value_bytes`. Use `tsk know ls 1 KEY` for the
-  full value.
-- Removing a task deletes its discussion, status history, and facts.
+A field has a value, a reference or both. Setting the same key replaces the
+whole entry. Removing a field hides it from `show` and `field ls` and records
+the removal in its history. Setting it again continues that history. Both
+`ls` and `history` accept an optional key. Removing the task deletes its
+discussion, fields and history.
 
-**Upgrading from an earlier build of this branch**
+### Check for concurrent edits
 
-Replace `--to` and `--reply-to` with mentions in the message body. Read
-`.messages` from thread JSON and `.thread` from context. Pass a task ID to
-`resolve` in place of a question ID. Existing discussions start open and keep
-their original recipients, replies, and question resolutions. Upgrade all
-writers together because older builds cannot track thread revisions.
+```bash
+task=$(tsk show 1 --json)
+echo "$task" | jq .
+rev=$(echo "$task" | jq -r .revision)
+tsk mod 1 -p high --expect "$rev"
+```
+
+Use the top-level `revision` from `show` with `mod`, `field set`, `field rm`
+or `thread resolve`. Each accepts `--json` or `-f json` and returns the new
+task revision in JSON. Without `--expect`, edits are unconditional.
+Task edits, notes, status changes, messages, resolutions and field changes
+advance the revision. Writes to other tasks leave it unchanged. Revisions
+may skip numbers. Message IDs and thread revisions have separate meanings.
+
+If another change commits first, the command exits with code 3 and leaves
+the task and its history unchanged. With `--json`, stderr reports the current
+task ID and revision. Review the updated task before retrying. When basing
+an edit on a discussion, capture the task revision **before** reading the
+thread so that a later message cannot slip past the check.
+
+### Sharing and upgrading
+
+Use the same build in all sessions. The default database is
+`~/.local/share/tsk/bolt.db`. Set `XDG_DATA_HOME` to the same absolute
+directory in each session to share a different local database. Older tasks
+start at revision zero until their first change. Upgrade all writers together
+because older binaries cannot advance task revisions.
+
+Earlier builds of this branch exposed `context`, `know` and `resolve`.
+These remain available for existing scripts. Their original JSON and
+revision rules still apply. In particular, `know set` checks the key and
+`resolve` checks the thread. Use a fresh `show` revision when switching to
+the new commands. Existing recipients, reply references and per-question
+resolutions are preserved. Use mentions for new messages.
 
 ### Create a new task with status, priority and due
 

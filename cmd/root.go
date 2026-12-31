@@ -44,10 +44,12 @@ func NewCommand(cr repository.ConfigRepository, tr taskStore) *cobra.Command {
 	rootCmd.AddCommand(NewRmCommand(tr))
 	// tsk board
 	rootCmd.AddCommand(NewBoardCommand(tr))
-	// tsk cmt
+	// tsk note
 	rootCmd.AddCommand(NewNoteCommand(tr))
 	rootCmd.AddCommand(newMessageCommand(tr), newThreadCommand(tr), newInboxCommand(tr))
-	rootCmd.AddCommand(newKnowCommand(tr), newResolveCommand(tr), newContextCommand(tr))
+	rootCmd.AddCommand(newShowCommand(tr), newFieldCommand(tr, false))
+	// Earlier builds used per-key and per-thread expectations. Never reinterpret them.
+	rootCmd.AddCommand(newFieldCommand(tr, true), newResolveCommand(tr), newContextCommand(tr))
 	// tsk clean
 	rootCmd.AddCommand(NewCleanCommand())
 	// tsk notify

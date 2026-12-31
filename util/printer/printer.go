@@ -111,25 +111,26 @@ func (p *Printer) render(table *tablewriter.Table, caption string) error {
 	return err
 }
 
+func taskJSON(t entity.Task) map[string]any {
+	due := ""
+	if !t.Due.IsZero() {
+		due = t.Due.Format("2006-01-02 15:04")
+	}
+	return map[string]any{
+		"id":       t.ID,
+		"title":    t.Title,
+		"priority": t.Priority.String(),
+		"status":   t.Status.String(),
+		"due":      due,
+		"notes":    t.Notes,
+		"created":  t.CreatedAt.Format("2006-01-02 15:04"),
+	}
+}
+
 func (p *Printer) PrintTaskListJSON(tasks []entity.Task) error {
-	results := make([]map[string]interface{}, len(tasks))
-
+	results := make([]map[string]any, len(tasks))
 	for i, t := range tasks {
-		// Format due
-		due := ""
-		if !t.Due.IsZero() {
-			due = t.Due.Format("2006-01-02 15:04")
-		}
-
-		results[i] = map[string]interface{}{
-			"id":       t.ID,
-			"title":    t.Title,
-			"priority": t.Priority.String(),
-			"status":   t.Status.String(),
-			"due":      due,
-			"notes":    t.Notes,
-			"created":  t.CreatedAt.Format("2006-01-02 15:04"),
-		}
+		results[i] = taskJSON(t)
 	}
 
 	encoder := json.NewEncoder(p.Stdout)
@@ -199,4 +200,10 @@ func ColoredPriority(status entity.TaskPriority) string {
 	}
 
 	return s
+}
+
+func (p *Printer) PrintModifiedTaskJSON(task entity.Task, revision int) error {
+	row := taskJSON(task)
+	row["revision"] = revision
+	return json.NewEncoder(p.Stdout).Encode(row)
 }

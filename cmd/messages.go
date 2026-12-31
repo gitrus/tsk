@@ -50,6 +50,7 @@ func readerFlags(c *cobra.Command, o *commandOptions) *uint64 {
 func newThreadCommand(store repository.MessageRepository) *cobra.Command {
 	var o commandOptions
 	c := &cobra.Command{Use: "thread TASK", Short: "Read task discussion and thread status", Args: cobra.ExactArgs(1)}
+	c.AddCommand(newDiscussionCommand(store))
 	after := readerFlags(c, &o)
 	history := c.Flags().Bool("history", false, "Include all thread status changes")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
@@ -83,7 +84,7 @@ func newInboxCommand(store repository.MessageRepository) *cobra.Command {
 
 func newResolveCommand(store repository.MessageRepository) *cobra.Command {
 	var o commandOptions
-	c := &cobra.Command{Use: "resolve TASK", Short: "Resolve a task's discussion until the next message", Args: cobra.ExactArgs(1)}
+	c := &cobra.Command{Use: "resolve TASK", Hidden: true, Short: "Resolve a task's discussion until the next message", Args: cobra.ExactArgs(1)}
 	o.bind(c, "text")
 	o.actorFlag(c, "")
 	revision := c.Flags().Uint64("expect", 0, "Resolve only if the thread is still at this revision")
@@ -105,6 +106,26 @@ func newResolveCommand(store repository.MessageRepository) *cobra.Command {
 			return err
 		}
 		return printer.New(cmd.OutOrStdout()).PrintThreadState(state, o.json)
+	}
+	return c
+}
+
+func newDiscussionCommand(store repository.MessageRepository) *cobra.Command {
+	var o commandOptions
+	c := &cobra.Command{Use: "resolve TASK", Short: "Resolve the discussion without changing task status", Args: cobra.ExactArgs(1)}
+	o.bind(c, "text")
+	o.actorFlag(c, "local")
+	o.taskRevisionFlag(c)
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		id, err := taskID(args[0])
+		if err != nil {
+			return err
+		}
+		result, err := store.ResolveDiscussion(id, o.actor, o.expect)
+		if err != nil {
+			return o.writeError(cmd, err)
+		}
+		return printer.New(cmd.OutOrStdout()).PrintDiscussion(result, o.json)
 	}
 	return c
 }

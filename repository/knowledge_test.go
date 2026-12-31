@@ -56,3 +56,52 @@ func TestSnapshotDuringContendedWrites(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ctx.Knowledge[0], conflict.Current)
 }
+
+func TestOneTaskRevisionAllowsOneWriter(t *testing.T) {
+	s := taskStore(t)
+	task, err := s.Show(1)
+	require.NoError(t, err)
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.WriteField(1, entity.Knowledge{Key: "room", Value: "B", Author: "lee"}, &task.Revision)
+		done <- err
+	}()
+	_, _, editErr := s.UpdateTaskChecked(1, entity.Task{Title: "Changed"}, &task.Revision)
+	fieldErr := <-done
+	after, err := s.Show(1)
+	require.NoError(t, err)
+	var conflict *repository.TaskConflict
+	if editErr == nil {
+		require.ErrorAs(t, fieldErr, &conflict)
+		require.Empty(t, after.Fields)
+		require.Equal(t, "Changed", after.Task.Title)
+	} else {
+		require.NoError(t, fieldErr)
+		require.ErrorAs(t, editErr, &conflict)
+		require.Len(t, after.Fields, 1)
+		require.Equal(t, task.Task.Title, after.Task.Title)
+	}
+	require.Equal(t, after.Revision, conflict.Revision)
+}
+
+func TestExistingTaskWithoutRevision(t *testing.T) {
+	s := taskStore(t)
+	require.NoError(t, s.DB.Update(func(tx *bbolt.Tx) error {
+		return tx.DeleteBucket([]byte("TaskRevisions"))
+	}))
+	old, err := s.Show(1)
+	require.NoError(t, err)
+	require.Zero(t, old.Revision)
+	field := entity.Knowledge{Key: "room", Value: "B", Author: "lee"}
+	saved, err := s.WriteField(1, field, &old.Revision)
+	require.NoError(t, err)
+	require.Positive(t, saved.Revision)
+	_, err = s.WriteField(1, field, &old.Revision)
+	var conflict *repository.TaskConflict
+	require.ErrorAs(t, err, &conflict)
+	require.Equal(t, saved.Revision, conflict.Revision)
+	after, err := s.Show(1)
+	require.NoError(t, err)
+	require.Equal(t, old.Task, after.Task)
+	require.Equal(t, saved.Revision, after.Revision)
+}

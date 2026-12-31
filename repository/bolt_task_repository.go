@@ -60,12 +60,7 @@ func (tr *BoltTaskRepository) CreateTask(title string, priority entity.TaskPrior
 			UpdatedAt: time.Now(),
 		}
 
-		buf, err := json.Marshal(t)
-		if err != nil {
-			return err
-		}
-
-		return b.Put(util.Itob(t.ID), buf)
+		return saveTask(tx, t, nil)
 	})
 
 	if err != nil {
@@ -198,7 +193,13 @@ func (tr *BoltTaskRepository) GetTaskByID(id int) (entity.Task, error) {
 }
 
 func (tr *BoltTaskRepository) UpdateTask(id int, data entity.Task) (entity.Task, error) {
+	t, _, err := tr.UpdateTaskChecked(id, data, nil)
+	return t, err
+}
+
+func (tr *BoltTaskRepository) UpdateTaskChecked(id int, data entity.Task, expect *int) (entity.Task, int, error) {
 	var t entity.Task
+	var revision int
 
 	err := tr.DB.Update(func(tx *bbolt.Tx) error {
 		b := tx.Bucket([]byte("Task"))
@@ -229,17 +230,11 @@ func (tr *BoltTaskRepository) UpdateTask(id int, data entity.Task) (entity.Task,
 			t.Due = data.Due
 		}
 
-		buf, err := json.Marshal(t)
-		if err != nil {
-			return err
-		}
-
-		err = b.Put(util.Itob(id), buf)
-
-		return err
+		revision = tx.ID()
+		return saveTask(tx, t, expect)
 	})
 
-	return t, err
+	return t, revision, err
 }
 
 func (tr *BoltTaskRepository) UpdateTaskStatus(status entity.TaskStatus, ids ...int) []UpdateTaskStatusResult {
@@ -275,12 +270,7 @@ func (tr *BoltTaskRepository) UpdateTaskStatus(status entity.TaskStatus, ids ...
 				// Assign new status
 				t.Status = status
 
-				buf, err := json.Marshal(t)
-				if err != nil {
-					return err
-				}
-
-				err = b.Put(util.Itob(id), buf)
+				err = saveTask(tx, t, nil)
 
 				r = UpdateTaskStatusResult{
 					Task:       t,
@@ -363,14 +353,7 @@ func (tr *BoltTaskRepository) AddNotes(id int, notes ...string) (entity.Task, er
 
 		t.Notes = append(t.Notes, notes...)
 
-		buf, err := json.Marshal(t)
-		if err != nil {
-			return err
-		}
-
-		err = b.Put(util.Itob(id), buf)
-
-		return err
+		return saveTask(tx, t, nil)
 	})
 
 	return t, err

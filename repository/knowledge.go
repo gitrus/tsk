@@ -16,6 +16,8 @@ type KnowledgeRepository interface {
 	SetKnowledge(int, entity.Knowledge, int) (entity.Knowledge, error)
 	Knowledge(int, string, bool) ([]entity.Knowledge, error)
 	Context(int) (entity.TaskContext, error)
+	Show(int) (entity.TaskDetails, error)
+	WriteField(int, entity.Knowledge, *int) (entity.Knowledge, error)
 }
 
 // A stale writer must re-read and reconcile the key before trying again.
@@ -55,13 +57,28 @@ func putJSON(b *bbolt.Bucket, key []byte, v any) error {
 
 // A sub-bucket per key keeps the latest lookup independent of history length.
 func (tr *BoltTaskRepository) SetKnowledge(id int, entry entity.Knowledge, expect int) (entity.Knowledge, error) {
-	if entry.Author == "" || entry.Key == "" || (entry.Value == "" && entry.Ref == "") {
+	entry.Removed = false
+	return tr.writeField(id, entry, nil, &expect)
+}
+
+func (tr *BoltTaskRepository) WriteField(id int, entry entity.Knowledge, expect *int) (entity.Knowledge, error) {
+	return tr.writeField(id, entry, expect, nil)
+}
+
+func (tr *BoltTaskRepository) writeField(id int, entry entity.Knowledge, taskRev, keyRev *int) (entity.Knowledge, error) {
+	if entry.Removed {
+		entry.Value, entry.Ref = "", ""
+	}
+	if entry.Author == "" || entry.Key == "" || (!entry.Removed && entry.Value == "" && entry.Ref == "") {
 		return entity.Knowledge{}, errors.New("knowledge requires an author, key and value or reference")
 	}
 	err := tr.DB.Update(func(tx *bbolt.Tx) error {
 		key := util.Itob(id)
 		if tx.Bucket([]byte("Task")).Get(key) == nil {
 			return ErrTaskNotFound
+		}
+		if err := advanceTask(tx, id, taskRev); err != nil {
+			return err
 		}
 		task, err := makeTaskBucket(tx, knowledgeBucket, key)
 		if err != nil {
@@ -77,7 +94,13 @@ func (tr *BoltTaskRepository) SetKnowledge(id int, entry entity.Knowledge, expec
 				return err
 			}
 		}
-		if current.Revision != expect {
+		if current.Removed {
+			current = entity.Knowledge{Key: entry.Key}
+		}
+		if entry.Removed && current.Revision == 0 {
+			return fmt.Errorf("field %q not found", entry.Key)
+		}
+		if keyRev != nil && current.Revision != *keyRev {
 			return &RevisionConflict{Current: current}
 		}
 		entry.Revision = tx.ID()
@@ -102,7 +125,9 @@ func readKnowledge(tx *bbolt.Tx, key []byte, filter string, history bool) ([]ent
 		if err := json.Unmarshal(data, &item); err != nil {
 			return err
 		}
-		entries = append(entries, item)
+		if history || !item.Removed {
+			entries = append(entries, item)
+		}
 		return nil
 	}
 	err := bucket.ForEach(func(name, _ []byte) error {
@@ -133,34 +158,57 @@ func (tr *BoltTaskRepository) Knowledge(id int, filter string, history bool) ([]
 }
 
 func (tr *BoltTaskRepository) Context(id int) (entity.TaskContext, error) {
-	var snapshot entity.TaskContext
+	details, dbRevision, err := tr.details(id, false)
+	if err != nil {
+		return entity.TaskContext{}, err
+	}
+	for i := range details.Fields {
+		item := &details.Fields[i]
+		if size := len(item.Value); size > 512 {
+			item.ValueBytes = size
+			item.Value = ""
+		}
+	}
+	return entity.TaskContext{
+		TaskID: id, Title: details.Task.Title, Status: details.Task.Status.String(),
+		Knowledge: details.Fields, Thread: details.Thread, NextRevision: dbRevision,
+	}, nil
+}
+
+func (tr *BoltTaskRepository) Show(id int) (entity.TaskDetails, error) {
+	details, _, err := tr.details(id, true)
+	return details, err
+}
+
+func (tr *BoltTaskRepository) details(id int, countMessages bool) (entity.TaskDetails, int, error) {
+	var result entity.TaskDetails
+	var dbRevision int
 	err := tr.DB.View(func(tx *bbolt.Tx) error {
 		key := util.Itob(id)
 		data := tx.Bucket([]byte("Task")).Get(key)
 		if data == nil {
 			return ErrTaskNotFound
 		}
-		var task entity.Task
-		if err := json.Unmarshal(data, &task); err != nil {
+		if err := json.Unmarshal(data, &result.Task); err != nil {
 			return err
 		}
-		entries, err := readKnowledge(tx, key, "", false)
+		var err error
+		result.Fields, err = readKnowledge(tx, key, "", false)
 		if err != nil {
 			return err
 		}
-		for i := range entries {
-			if size := len(entries[i].Value); size > 512 {
-				entries[i].ValueBytes = size
-				entries[i].Value = ""
+		result.Thread, err = threadState(tx, key)
+		if err != nil {
+			return err
+		}
+		if countMessages {
+			if b := taskBucket(tx, threadsBucket, key); b != nil {
+				result.MessageCount = b.Stats().KeyN
 			}
 		}
-		state, err := threadState(tx, key)
-		if err != nil {
-			return err
-		}
-		// The committed transaction ID covers status changes and non-message writes.
-		snapshot = entity.TaskContext{TaskID: id, Title: task.Title, Status: task.Status.String(), Knowledge: entries, Thread: state, NextRevision: tx.ID()}
-		return nil
+		dbRevision = tx.ID()
+		result.Revision, err = taskRevision(tx, key)
+		return err
 	})
-	return snapshot, err
+	return result, dbRevision, err
 }

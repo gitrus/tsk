@@ -12,6 +12,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/spf13/cobra"
+
+	"github.com/kakengloh/tsk/repository"
 )
 
 var participantName = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
@@ -33,6 +35,7 @@ type commandOptions struct {
 	json         bool
 	actor, label string
 	fallback     string
+	expect       *int
 }
 
 func (o *commandOptions) bind(c *cobra.Command, plain string) {
@@ -46,6 +49,13 @@ func (o *commandOptions) bind(c *cobra.Command, plain string) {
 			return errors.New("conflicting output formats")
 		}
 		o.json = o.json || o.format == "json"
+		if o.expect != nil {
+			if !cmd.Flags().Changed("expect") {
+				o.expect = nil
+			} else if *o.expect < 0 {
+				return errors.New("expected task revision must be nonnegative")
+			}
+		}
 		if cmd.Flags().Changed("label") && !participantName.MatchString(o.label) {
 			return errors.New("label must be a single name")
 		}
@@ -75,6 +85,18 @@ func jsonConflict(cmd *cobra.Command, err error, current any) error {
 	cmd.SilenceErrors = true
 	if e := json.NewEncoder(cmd.ErrOrStderr()).Encode(map[string]any{"error": "revision_conflict", "current": current}); e != nil {
 		return e
+	}
+	return err
+}
+
+func (o *commandOptions) taskRevisionFlag(c *cobra.Command) {
+	o.expect = c.Flags().Int("expect", 0, "Only write if the task revision from show still matches")
+}
+
+func (o *commandOptions) writeError(cmd *cobra.Command, err error) error {
+	var conflict *repository.TaskConflict
+	if o.json && errors.As(err, &conflict) {
+		return jsonConflict(cmd, err, conflict)
 	}
 	return err
 }

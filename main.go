@@ -14,7 +14,8 @@ func main() {
 	if err := run(); err != nil {
 		var conflict *repository.RevisionConflict
 		var threadConflict *repository.ThreadConflict
-		if errors.As(err, &conflict) || errors.As(err, &threadConflict) {
+		var taskConflict *repository.TaskConflict
+		if errors.As(err, &taskConflict) || errors.As(err, &conflict) || errors.As(err, &threadConflict) {
 			os.Exit(3)
 		}
 		os.Exit(1)

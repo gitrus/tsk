@@ -44,6 +44,7 @@ type MessageRepository interface {
 	Thread(int, MessageFilter, bool) (entity.Thread, error)
 	Inbox(string, MessageFilter) ([]entity.Message, error)
 	ResolveThread(int, string, *uint64) (entity.ThreadState, error)
+	ResolveDiscussion(int, string, *int) (entity.DiscussionResult, error)
 }
 
 func messageKey(id uint64) []byte {
@@ -55,6 +56,9 @@ func (tr *BoltTaskRepository) PostMessage(m entity.Message) (entity.Message, err
 		key := util.Itob(m.TaskID)
 		if tx.Bucket([]byte("Task")).Get(key) == nil {
 			return ErrTaskNotFound
+		}
+		if err := advanceTask(tx, m.TaskID, nil); err != nil {
+			return err
 		}
 		threads, err := tx.CreateBucketIfNotExists(threadsBucket)
 		if err != nil {
@@ -160,6 +164,11 @@ func readMessages(tx *bbolt.Tx, key []byte, filter MessageFilter, recipient stri
 }
 
 func deleteTaskData(tx *bbolt.Tx, key []byte) error {
+	if b := tx.Bucket(taskRevisions); b != nil {
+		if err := b.Delete(key); err != nil {
+			return err
+		}
+	}
 	for _, name := range [][]byte{threadsBucket, historyBucket, knowledgeBucket, resolutionsBucket} {
 		if taskBucket(tx, name, key) != nil {
 			if err := tx.Bucket(name).DeleteBucket(key); err != nil {

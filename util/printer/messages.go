@@ -74,3 +74,11 @@ func (p *Printer) PrintThread(thread entity.Thread, asJSON bool) error {
 	}
 	return p.PrintMessages(thread.Messages, false)
 }
+
+func (p *Printer) PrintDiscussion(result entity.DiscussionResult, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(p.Stdout).Encode(result)
+	}
+	_, err := fmt.Fprintf(p.Stdout, "Thread  %s  (task revision %d)\n", result.Thread.Status, result.Revision)
+	return err
+}

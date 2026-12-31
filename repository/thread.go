@@ -103,7 +103,16 @@ func advanceThread(tx *bbolt.Tx, key []byte, state entity.ThreadState, change en
 }
 
 func (tr *BoltTaskRepository) ResolveThread(id int, actor string, expect *uint64) (entity.ThreadState, error) {
-	var result entity.ThreadState
+	result, err := tr.resolve(id, actor, nil, expect)
+	return result.Thread, err
+}
+
+func (tr *BoltTaskRepository) ResolveDiscussion(id int, actor string, expect *int) (entity.DiscussionResult, error) {
+	return tr.resolve(id, actor, expect, nil)
+}
+
+func (tr *BoltTaskRepository) resolve(id int, actor string, taskRev *int, threadRev *uint64) (entity.DiscussionResult, error) {
+	var result entity.DiscussionResult
 	if actor == "" {
 		return result, errors.New("resolution requires an actor")
 	}
@@ -112,6 +121,9 @@ func (tr *BoltTaskRepository) ResolveThread(id int, actor string, expect *uint64
 		if tx.Bucket([]byte("Task")).Get(key) == nil {
 			return ErrTaskNotFound
 		}
+		if err := advanceTask(tx, id, taskRev); err != nil {
+			return err
+		}
 		state, err := threadState(tx, key)
 		if err != nil {
 			return err
@@ -119,14 +131,15 @@ func (tr *BoltTaskRepository) ResolveThread(id int, actor string, expect *uint64
 		if state.Status == "" {
 			return errors.New("thread has no messages")
 		}
-		if expect != nil && *expect != state.Revision {
+		if threadRev != nil && *threadRev != state.Revision {
 			return &ThreadConflict{Current: state}
 		}
 		if state.Status == entity.ThreadResolved {
 			return errors.New("thread already resolved")
 		}
 		change := entity.ThreadChange{Status: entity.ThreadResolved, Actor: actor, At: time.Now().UTC()}
-		result, err = advanceThread(tx, key, state, change)
+		result.Revision = tx.ID()
+		result.Thread, err = advanceThread(tx, key, state, change)
 		return err
 	})
 	return result, err

@@ -61,3 +61,8 @@ type Thread struct {
 	Messages      []Message      `json:"messages"`
 	StatusHistory []ThreadChange `json:"status_history,omitzero"`
 }
+
+type DiscussionResult struct {
+	Revision int         `json:"revision"`
+	Thread   ThreadState `json:"thread"`
+}
