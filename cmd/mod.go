@@ -13,7 +13,12 @@ import (
 	"github.com/kakengloh/tsk/util/printer"
 )
 
+type checkedTaskUpdater interface {
+	UpdateTaskChecked(int, entity.Task, *int) (entity.Task, int, error)
+}
+
 func NewModCommand(tr repository.TaskRepository) *cobra.Command {
+	var o commandOptions
 	setCmd := &cobra.Command{
 		Use:   "mod",
 		Short: "Modify an existing task",
@@ -83,13 +88,27 @@ func NewModCommand(tr repository.TaskRepository) *cobra.Command {
 				}
 			}
 
-			task, err := tr.UpdateTask(id, entity.Task{
+			data := entity.Task{
 				Title:    title,
 				Priority: priority,
 				Status:   status,
 				Due:      due,
-			})
-
+			}
+			if o.expect != nil || o.json {
+				updater, ok := tr.(checkedTaskUpdater)
+				if !ok {
+					return errors.New("task store does not support revisions")
+				}
+				task, revision, err := updater.UpdateTaskChecked(id, data, o.expect)
+				if err != nil {
+					return o.writeError(cmd, err)
+				}
+				if o.json {
+					return pt.PrintModifiedTaskJSON(task, revision)
+				}
+				return pt.PrintTask(task, "Task modified ✅")
+			}
+			task, err := tr.UpdateTask(id, data)
 			if err != nil {
 				if errors.Is(err, repository.ErrTaskNotFound) {
 					fmt.Println("Task not found")
@@ -108,5 +127,7 @@ func NewModCommand(tr repository.TaskRepository) *cobra.Command {
 	setCmd.PersistentFlags().StringP("priority", "p", "", "Set priority (low / medium / high")
 	setCmd.PersistentFlags().StringP("due", "d", "", "Set due")
 
+	o.bind(setCmd, printer.OutputFormatTable)
+	o.taskRevisionFlag(setCmd)
 	return setCmd
 }

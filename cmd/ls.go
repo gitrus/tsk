@@ -12,6 +12,7 @@ import (
 )
 
 func NewLsCommand(tr repository.TaskRepository) *cobra.Command {
+	var o commandOptions
 	lsCmd := &cobra.Command{
 		Use:   "ls",
 		Short: "List tasks",
@@ -59,12 +60,6 @@ func NewLsCommand(tr repository.TaskRepository) *cobra.Command {
 				return nil
 			}
 
-			// Output format
-			format, err := cmd.Flags().GetString("format")
-			if err != nil {
-				return err
-			}
-
 			tasks, err := tr.ListTasksWithFilters(entity.TaskFilters{
 				Status:   status,
 				Priority: priority,
@@ -76,28 +71,23 @@ func NewLsCommand(tr repository.TaskRepository) *cobra.Command {
 				return fmt.Errorf("failed to list tasks: %w", err)
 			}
 
+			if o.json {
+				return pt.PrintTaskListJSON(tasks)
+			}
 			if len(tasks) == 0 {
 				cmd.Println("No results found, try adjusting your filters to find what you're looking for!")
 				return nil
 			}
 
-			switch format {
-			case printer.OutputFormatJSON:
-				pt.PrintTaskListJSON(tasks)
-			case printer.OutputFormatTable:
-				return pt.PrintTaskList(tasks)
-			default:
-				return fmt.Errorf("invalid output format: %s, valid values are [table, json]", format)
-			}
+			return pt.PrintTaskList(tasks)
 
-			return nil
 		},
 	}
 
 	lsCmd.PersistentFlags().StringP("status", "s", "", "Filter by status (todo / doing / done)")
 	lsCmd.PersistentFlags().StringP("priority", "p", "", "Filter by priority (low / medium / high)")
 	lsCmd.PersistentFlags().DurationP("due", "d", time.Duration(0), "Filter by due (eg: 30m / 1h / 2d)")
-	lsCmd.PersistentFlags().StringP("format", "f", printer.OutputFormatTable, "Output format (table / json)")
+	o.bind(lsCmd, printer.OutputFormatTable)
 
 	return lsCmd
 }

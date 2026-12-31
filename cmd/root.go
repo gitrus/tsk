@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"log"
-
 	"github.com/spf13/cobra"
 
 	"github.com/kakengloh/tsk/repository"
@@ -17,8 +15,19 @@ func NewRootCommand() *cobra.Command {
 	}
 }
 
-func Init(cr repository.ConfigRepository, tr repository.TaskRepository) {
-	rootCmd = NewRootCommand()
+type taskStore interface {
+	repository.TaskRepository
+	repository.MessageRepository
+	repository.KnowledgeRepository
+}
+
+func Init(cr repository.ConfigRepository, tr taskStore) {
+	rootCmd = NewCommand(cr, tr)
+}
+
+// NewCommand returns the complete CLI with fresh flag state for each invocation.
+func NewCommand(cr repository.ConfigRepository, tr taskStore) *cobra.Command {
+	rootCmd := NewRootCommand()
 	// tsk ls
 	rootCmd.AddCommand(NewLsCommand(tr))
 	// tsk new
@@ -35,19 +44,21 @@ func Init(cr repository.ConfigRepository, tr repository.TaskRepository) {
 	rootCmd.AddCommand(NewRmCommand(tr))
 	// tsk board
 	rootCmd.AddCommand(NewBoardCommand(tr))
-	// tsk cmt
+	// tsk note
 	rootCmd.AddCommand(NewNoteCommand(tr))
+	rootCmd.AddCommand(newMessageCommand(tr), newThreadCommand(tr), newInboxCommand(tr))
+	rootCmd.AddCommand(newShowCommand(tr), newFieldCommand(tr, false))
+	// Earlier builds used per-key and per-thread expectations. Never reinterpret them.
+	rootCmd.AddCommand(newFieldCommand(tr, true), newResolveCommand(tr), newContextCommand(tr))
 	// tsk clean
 	rootCmd.AddCommand(NewCleanCommand())
 	// tsk notify
 	rootCmd.AddCommand(NewNotifyCommand(cr, tr))
 	// tsk reminder
 	rootCmd.AddCommand(NewReminderCommand(cr))
+	return rootCmd
 }
 
-func Execute() {
-	err := rootCmd.Execute()
-	if err != nil {
-		log.Fatalln(err)
-	}
+func Execute() error {
+	return rootCmd.Execute()
 }

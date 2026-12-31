@@ -15,7 +15,15 @@ type BoltConfigRepository struct {
 }
 
 func NewBoltConfigRepository(db *bbolt.DB) (*BoltConfigRepository, error) {
-	err := db.Update(func(tx *bbolt.Tx) error {
+	ready, err := bucketReady(db, "Config", "reminder")
+	if err != nil {
+		return nil, err
+	}
+	if ready {
+		return &BoltConfigRepository{db}, nil
+	}
+
+	err = db.Update(func(tx *bbolt.Tx) error {
 		_, err := tx.CreateBucketIfNotExists([]byte("Config"))
 		return err
 	})

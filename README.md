@@ -70,6 +70,99 @@ tsk new 'make coffee'
 
 <img width="600" alt="tsk new output" src="https://user-images.githubusercontent.com/40446720/186668426-a5908430-c1db-4529-9206-6033571cff85.png">
 
+### Inspect a task
+
+```bash
+tsk show 1
+tsk show 1 --json
+```
+
+`show` reads one task, including its notes, custom fields and discussion
+summary. Its JSON includes the same task properties as `ls -f json`, plus
+`revision`, `fields`, `message_count` and `thread`. Use `thread 1` for the
+messages. The examples below assume task 1 exists.
+
+### Discuss a task
+
+```bash
+export TSK_ACTOR=sam
+tsk msg 1 '@lee Which room did we book?' --label question
+tsk inbox --as lee
+tsk msg 1 '@sam Room B' --as lee
+tsk thread 1
+tsk thread resolve 1
+tsk thread 1 --history
+```
+
+Each task has one local discussion. The first message opens it. A message
+after resolution reopens it, even on a completed task. Resolving a discussion
+leaves task status unchanged. Empty and already resolved discussions cannot
+be resolved.
+
+- `--as` overrides `TSK_ACTOR`, which defaults to `local`. Anyone with access
+  to the database can read messages and choose a name.
+- Names are case-sensitive. Start with a letter or digit and use letters,
+  digits, underscores, hyphens or internal periods. Mentions in email addresses
+  and backtick-delimited code are ignored.
+- `inbox` lists mentions across tasks. Reading leaves the inbox intact.
+  Both `thread` and `inbox` accept `--label NAME` and `--after ID` to filter
+  messages. IDs increase across all tasks. Filters leave the thread's current
+  status and `--history` intact.
+
+### Keep custom fields
+
+```bash
+tsk field set 1 room 'Room B' --ref msg:2
+tsk field set 1 agenda --ref agenda.md
+tsk field ls 1
+tsk field set 1 room 'Room C'
+tsk field rm 1 room
+tsk field history 1 room
+```
+
+A field has a value, a reference or both. Setting the same key replaces the
+whole entry. Removing a field hides it from `show` and `field ls` and records
+the removal in its history. Setting it again continues that history. Both
+`ls` and `history` accept an optional key. Removing the task deletes its
+discussion, fields and history.
+
+### Check for concurrent edits
+
+```bash
+task=$(tsk show 1 --json)
+echo "$task" | jq .
+rev=$(echo "$task" | jq -r .revision)
+tsk mod 1 -p high --expect "$rev"
+```
+
+Use the top-level `revision` from `show` with `mod`, `field set`, `field rm`
+or `thread resolve`. Each accepts `--json` or `-f json` and returns the new
+task revision in JSON. Without `--expect`, edits are unconditional.
+Task edits, notes, status changes, messages, resolutions and field changes
+advance the revision. Writes to other tasks leave it unchanged. Revisions
+may skip numbers. Message IDs and thread revisions have separate meanings.
+
+If another change commits first, the command exits with code 3 and leaves
+the task and its history unchanged. With `--json`, stderr reports the current
+task ID and revision. Review the updated task before retrying. When basing
+an edit on a discussion, capture the task revision **before** reading the
+thread so that a later message cannot slip past the check.
+
+### Sharing and upgrading
+
+Use the same build in all sessions. The default database is
+`~/.local/share/tsk/bolt.db`. Set `XDG_DATA_HOME` to the same absolute
+directory in each session to share a different local database. Older tasks
+start at revision zero until their first change. Upgrade all writers together
+because older binaries cannot advance task revisions.
+
+Earlier builds of this branch exposed `context`, `know` and `resolve`.
+These remain available for existing scripts. Their original JSON and
+revision rules still apply. In particular, `know set` checks the key and
+`resolve` checks the thread. Use a fresh `show` revision when switching to
+the new commands. Existing recipients, reply references and per-question
+resolutions are preserved. Use mentions for new messages.
+
 ### Create a new task with status, priority and due
 
 ```bash
